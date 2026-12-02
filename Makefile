@@ -92,3 +92,8 @@ test-api:
 test-http:
 	@echo "Corriendo la suite HTTP de recorridos SSR..."
 	@go test -v -run TestHTTPSuite .
+
+
+carga:
+	@echo "Cargando datos de prueba (seed.sh)..."
+	@bash seed.sh
