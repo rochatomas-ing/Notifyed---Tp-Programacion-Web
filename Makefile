@@ -13,7 +13,7 @@ export DB_HOST DB_PORT DB_USER DB_PASSWORD DB_NAME DB_SSLMODE
 export TEST_DB_URL := postgres://$(DB_USER):$(DB_PASSWORD)@$(DB_HOST):$(DB_PORT)/$(DB_NAME)?sslmode=disable
 COMPOSE := docker compose -p notifyed
 
-.PHONY: all start build clean down up wait-db generate run test test-api test-http
+.PHONY: all start init build clean down up wait-db generate run test test-sqlc test-http carga
 
 all:
 	@$(MAKE) --no-print-directory build
@@ -25,12 +25,17 @@ all:
 	$(MAKE) --no-print-directory clean
 
 # Flujo completo para iniciar la aplicación desde cero
-start:
+start: down build up wait-db run
+
+# Igual que start, pero al detener con Ctrl+C borra contenedores, volúmenes y archivos temporales
+init:
 	@$(MAKE) --no-print-directory down
 	@$(MAKE) --no-print-directory build
-	@$(MAKE) --no-print-directory up
-	@$(MAKE) --no-print-directory wait-db
-	@$(MAKE) --no-print-directory run
+	@set -e; \
+	trap 'trap - EXIT INT TERM; echo ""; $(MAKE) --no-print-directory down; $(MAKE) --no-print-directory clean' EXIT INT TERM; \
+	$(MAKE) --no-print-directory up; \
+	$(MAKE) --no-print-directory wait-db; \
+	$(MAKE) --no-print-directory run || true
 
 # Limpiar contenedores y volúmenes
 down:
@@ -76,24 +81,22 @@ clean:
 	@rm -f tmp/$(APP_NAME)
 	@rm -rf tmp
 
-# Tests de queries sqlc y suite HTTP SSR
+# Todos los tests en orden secuencial (queries sqlc + suite HTTP SSR/HTMX)
 test:
 	@echo "Corriendo los tests de base de datos y la suite HTTP SSR..."
-	@go test -v ./db/sqlc .
+	@go test -p 1 -v ./db/sqlc .
 
-# Tests de la API REST (seed + requests)
-test-api:
-	@echo "Cargando datos de prueba (seed.sh)..."
-	@bash seed.sh
-	@echo "Corriendo los tests de la API (requests.sh)..."
-	@bash requests.sh
+# Tests unitarios de queries sqlc contra PostgreSQL
+test-sqlc:
+	@echo "Corriendo los tests de queries sqlc..."
+	@go test -v ./db/sqlc
 
 # Tests de la suite HTTP SSR/HTMX
 test-http:
 	@echo "Corriendo la suite HTTP de recorridos SSR..."
 	@go test -v -run TestHTTPSuite .
 
-
+# Carga de datos de prueba (seed.sql)
 carga:
 	@echo "Cargando datos de prueba (seed.sh)..."
 	@bash seed.sh

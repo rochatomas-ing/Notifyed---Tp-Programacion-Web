@@ -45,7 +45,7 @@ func SubscribePage(semester db.GetSemesterByTokenRow, professorName string, stud
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</title><!-- Pico.css v2 CDN --><link rel=\"stylesheet\" href=\"https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css\"><!-- HTMX para dinamismo SPA --><script src=\"/static/htmx.min.js\"></script><style>\n\t\t\t\t:root {\n\t\t\t\t\t--pico-primary: #1e40af;\n\t\t\t\t\t--pico-primary-background: #1e40af;\n\t\t\t\t\t--pico-primary-hover: #1d4ed8;\n\t\t\t\t\t--pico-primary-hover-background: #1d4ed8;\n\t\t\t\t\t--pico-primary-focus: rgba(30, 64, 175, 0.2);\n\t\t\t\t\t--pico-background-color: #f8fafc;\n\t\t\t\t\t--pico-card-background-color: #ffffff;\n\t\t\t\t\t--pico-muted-border-color: #e2e8f0;\n\t\t\t\t\t--pico-color: #1e293b;\n\t\t\t\t}\n\t\t\t\tbody {\n\t\t\t\t\tbackground: radial-gradient(circle at top, #f1f5f9 0%, #f8fafc 100%);\n\t\t\t\t\tcolor: #1e293b;\n\t\t\t\t\tmin-height: 100vh;\n\t\t\t\t\tdisplay: flex;\n\t\t\t\t\tflex-direction: column;\n\t\t\t\t\talign-items: center;\n\t\t\t\t\tjustify-content: center;\n\t\t\t\t\tpadding: 1.5rem 1rem;\n\t\t\t\t}\n\t\t\t\t.login-box {\n\t\t\t\t\twidth: 100%;\n\t\t\t\t\tmax-width: 440px;\n\t\t\t\t\tbackground-color: #ffffff;\n\t\t\t\t\tborder: 1px solid #e2e8f0;\n\t\t\t\t\tborder-radius: 1rem;\n\t\t\t\t\tbox-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.03);\n\t\t\t\t\tpadding: 2rem;\n\t\t\t\t}\n\t\t\t\t.brand-header {\n\t\t\t\t\tdisplay: flex;\n\t\t\t\t\talign-items: center;\n\t\t\t\t\tjustify-content: center;\n\t\t\t\t\tgap: 0.6rem;\n\t\t\t\t\tmargin-bottom: 1.5rem;\n\t\t\t\t}\n\t\t\t\t.brand-header img {\n\t\t\t\t\theight: 38px;\n\t\t\t\t\twidth: auto;\n\t\t\t\t\tfilter: drop-shadow(0 2px 4px rgba(15, 23, 42, 0.2));\n\t\t\t\t\tbackground: #0f172a;\n\t\t\t\t\tpadding: 6px;\n\t\t\t\t\tborder-radius: 8px;\n\t\t\t\t}\n\t\t\t\t.badge-subject {\n\t\t\t\t\tdisplay: inline-block;\n\t\t\t\t\tbackground-color: #eff6ff;\n\t\t\t\t\tcolor: #1d4ed8;\n\t\t\t\t\tborder: 1px solid #bfdbfe;\n\t\t\t\t\tfont-size: 0.78rem;\n\t\t\t\t\tfont-weight: 600;\n\t\t\t\t\tpadding: 0.2rem 0.6rem;\n\t\t\t\t\tborder-radius: 9999px;\n\t\t\t\t\tmargin-bottom: 0.5rem;\n\t\t\t\t}\n\t\t\t\t.success-icon {\n\t\t\t\t\twidth: 52px;\n\t\t\t\t\theight: 52px;\n\t\t\t\t\tbackground-color: #dcfce7;\n\t\t\t\t\tborder: 2px solid #bbf7d0;\n\t\t\t\t\tborder-radius: 50%;\n\t\t\t\t\tdisplay: flex;\n\t\t\t\t\talign-items: center;\n\t\t\t\t\tjustify-content: center;\n\t\t\t\t\tmargin: 0 auto 1rem;\n\t\t\t\t\tcolor: #15803d;\n\t\t\t\t}\n\t\t\t\t.google-btn {\n\t\t\t\t\twidth: 100%;\n\t\t\t\t\tdisplay: flex;\n\t\t\t\t\talign-items: center;\n\t\t\t\t\tjustify-content: center;\n\t\t\t\t\tgap: 0.6rem;\n\t\t\t\t\tbackground-color: #ffffff;\n\t\t\t\t\tcolor: #64748b;\n\t\t\t\t\tborder: 1px solid #cbd5e1;\n\t\t\t\t\tborder-radius: 0.5rem;\n\t\t\t\t\tpadding: 0.6rem 1rem;\n\t\t\t\t\tfont-size: 0.88rem;\n\t\t\t\t\tfont-weight: 500;\n\t\t\t\t\tcursor: not-allowed;\n\t\t\t\t\topacity: 0.75;\n\t\t\t\t}\n\t\t\t</style></head><body><div class=\"brand-header\"><img src=\"/static/logo.png\" alt=\"Logo NotifyEd\"><div><h2 style=\"font-size: 1.4rem; font-weight: 700; margin: 0; color: #0f172a; letter-spacing: -0.025em;\">NotifyEd</h2><small style=\"color: #64748b; font-size: 0.78rem;\">Portal de Suscripción de Alumnos</small></div></div>")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 2, "</title><!-- Pico.css v2 CDN --><link rel=\"stylesheet\" href=\"https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css\"><!-- HTMX 2.0.4 CDN para dinamismo SPA --><script src=\"https://cdn.jsdelivr.net/npm/htmx.org@2.0.4/dist/htmx.min.js\" integrity=\"sha384-HGfztofotfshcF7+8n44JQL2oJmowVChPTg48S+jvZoztPfvwD79OC/LTtG6dMp+\" crossorigin=\"anonymous\"></script><style>\n\t\t\t\t:root {\n\t\t\t\t\t--pico-primary: #1e40af;\n\t\t\t\t\t--pico-primary-background: #1e40af;\n\t\t\t\t\t--pico-primary-hover: #1d4ed8;\n\t\t\t\t\t--pico-primary-hover-background: #1d4ed8;\n\t\t\t\t\t--pico-primary-focus: rgba(30, 64, 175, 0.2);\n\t\t\t\t\t--pico-background-color: #f8fafc;\n\t\t\t\t\t--pico-card-background-color: #ffffff;\n\t\t\t\t\t--pico-muted-border-color: #e2e8f0;\n\t\t\t\t\t--pico-color: #1e293b;\n\t\t\t\t}\n\t\t\t\tbody {\n\t\t\t\t\tbackground: radial-gradient(circle at top, #f1f5f9 0%, #f8fafc 100%);\n\t\t\t\t\tcolor: #1e293b;\n\t\t\t\t\tmin-height: 100vh;\n\t\t\t\t\tdisplay: flex;\n\t\t\t\t\tflex-direction: column;\n\t\t\t\t\talign-items: center;\n\t\t\t\t\tjustify-content: center;\n\t\t\t\t\tpadding: 1.5rem 1rem;\n\t\t\t\t}\n\t\t\t\t.login-box {\n\t\t\t\t\twidth: 100%;\n\t\t\t\t\tmax-width: 440px;\n\t\t\t\t\tbackground-color: #ffffff;\n\t\t\t\t\tborder: 1px solid #e2e8f0;\n\t\t\t\t\tborder-radius: 1rem;\n\t\t\t\t\tbox-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.03);\n\t\t\t\t\tpadding: 2rem;\n\t\t\t\t}\n\t\t\t\t.brand-header {\n\t\t\t\t\tdisplay: flex;\n\t\t\t\t\talign-items: center;\n\t\t\t\t\tjustify-content: center;\n\t\t\t\t\tgap: 0.6rem;\n\t\t\t\t\tmargin-bottom: 1.5rem;\n\t\t\t\t}\n\t\t\t\t.brand-header img {\n\t\t\t\t\theight: 38px;\n\t\t\t\t\twidth: auto;\n\t\t\t\t\tfilter: drop-shadow(0 2px 4px rgba(15, 23, 42, 0.2));\n\t\t\t\t\tbackground: #0f172a;\n\t\t\t\t\tpadding: 6px;\n\t\t\t\t\tborder-radius: 8px;\n\t\t\t\t}\n\t\t\t\t.badge-subject {\n\t\t\t\t\tdisplay: inline-block;\n\t\t\t\t\tbackground-color: #eff6ff;\n\t\t\t\t\tcolor: #1d4ed8;\n\t\t\t\t\tborder: 1px solid #bfdbfe;\n\t\t\t\t\tfont-size: 0.78rem;\n\t\t\t\t\tfont-weight: 600;\n\t\t\t\t\tpadding: 0.2rem 0.6rem;\n\t\t\t\t\tborder-radius: 9999px;\n\t\t\t\t\tmargin-bottom: 0.5rem;\n\t\t\t\t}\n\t\t\t\t.success-icon {\n\t\t\t\t\twidth: 52px;\n\t\t\t\t\theight: 52px;\n\t\t\t\t\tbackground-color: #dcfce7;\n\t\t\t\t\tborder: 2px solid #bbf7d0;\n\t\t\t\t\tborder-radius: 50%;\n\t\t\t\t\tdisplay: flex;\n\t\t\t\t\talign-items: center;\n\t\t\t\t\tjustify-content: center;\n\t\t\t\t\tmargin: 0 auto 1rem;\n\t\t\t\t\tcolor: #15803d;\n\t\t\t\t}\n\t\t\t\t.google-btn {\n\t\t\t\t\twidth: 100%;\n\t\t\t\t\tdisplay: flex;\n\t\t\t\t\talign-items: center;\n\t\t\t\t\tjustify-content: center;\n\t\t\t\t\tgap: 0.6rem;\n\t\t\t\t\tbackground-color: #ffffff;\n\t\t\t\t\tcolor: #64748b;\n\t\t\t\t\tborder: 1px solid #cbd5e1;\n\t\t\t\t\tborder-radius: 0.5rem;\n\t\t\t\t\tpadding: 0.6rem 1rem;\n\t\t\t\t\tfont-size: 0.88rem;\n\t\t\t\t\tfont-weight: 500;\n\t\t\t\t\tcursor: not-allowed;\n\t\t\t\t\topacity: 0.75;\n\t\t\t\t}\n\t\t\t</style></head><body><div class=\"brand-header\"><img src=\"/static/logo.png\" alt=\"Logo NotifyEd\"><div><h2 style=\"font-size: 1.4rem; font-weight: 700; margin: 0; color: #0f172a; letter-spacing: -0.025em;\">NotifyEd</h2><small style=\"color: #64748b; font-size: 0.78rem;\">Portal de Suscripción de Alumnos</small></div></div>")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -86,7 +86,7 @@ func SubscribeBox(semester db.GetSemesterByTokenRow, professorName string, stude
 		var templ_7745c5c3_Var4 string
 		templ_7745c5c3_Var4, templ_7745c5c3_Err = templ.JoinStringErrs(semester.CourseName)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `views/subscribe_page.templ`, Line: 130, Col: 115}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `views/subscribe_page.templ`, Line: 134, Col: 115}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var4))
 		if templ_7745c5c3_Err != nil {
@@ -99,7 +99,7 @@ func SubscribeBox(semester db.GetSemesterByTokenRow, professorName string, stude
 		var templ_7745c5c3_Var5 string
 		templ_7745c5c3_Var5, templ_7745c5c3_Err = templ.JoinStringErrs(fmt.Sprintf("%d", semester.Year))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `views/subscribe_page.templ`, Line: 132, Col: 46}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `views/subscribe_page.templ`, Line: 136, Col: 46}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var5))
 		if templ_7745c5c3_Err != nil {
@@ -112,7 +112,7 @@ func SubscribeBox(semester db.GetSemesterByTokenRow, professorName string, stude
 		var templ_7745c5c3_Var6 string
 		templ_7745c5c3_Var6, templ_7745c5c3_Err = templ.JoinStringErrs(professorName)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `views/subscribe_page.templ`, Line: 132, Col: 80}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `views/subscribe_page.templ`, Line: 136, Col: 80}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var6))
 		if templ_7745c5c3_Err != nil {
@@ -130,7 +130,7 @@ func SubscribeBox(semester db.GetSemesterByTokenRow, professorName string, stude
 			var templ_7745c5c3_Var7 string
 			templ_7745c5c3_Var7, templ_7745c5c3_Err = templ.JoinStringErrs(studentEmail)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `views/subscribe_page.templ`, Line: 149, Col: 22}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `views/subscribe_page.templ`, Line: 153, Col: 22}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var7))
 			if templ_7745c5c3_Err != nil {
@@ -143,7 +143,7 @@ func SubscribeBox(semester db.GetSemesterByTokenRow, professorName string, stude
 			var templ_7745c5c3_Var8 string
 			templ_7745c5c3_Var8, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.SafeURL(fmt.Sprintf("/subscribir/%s", semester.SubToken))).ResolveURL(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `views/subscribe_page.templ`, Line: 156, Col: 77}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `views/subscribe_page.templ`, Line: 160, Col: 77}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var8)
 			if templ_7745c5c3_Err != nil {
@@ -161,7 +161,7 @@ func SubscribeBox(semester db.GetSemesterByTokenRow, professorName string, stude
 			var templ_7745c5c3_Var9 string
 			templ_7745c5c3_Var9, templ_7745c5c3_Err = templ.JoinStringErrs(semester.EndDate.Format("02/01/2006"))
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `views/subscribe_page.templ`, Line: 169, Col: 103}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `views/subscribe_page.templ`, Line: 173, Col: 103}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var9))
 			if templ_7745c5c3_Err != nil {
@@ -180,7 +180,7 @@ func SubscribeBox(semester db.GetSemesterByTokenRow, professorName string, stude
 				var templ_7745c5c3_Var10 string
 				templ_7745c5c3_Var10, templ_7745c5c3_Err = templ.JoinStringErrs(errorMessage)
 				if templ_7745c5c3_Err != nil {
-					return templ.Error{Err: templ_7745c5c3_Err, FileName: `views/subscribe_page.templ`, Line: 176, Col: 21}
+					return templ.Error{Err: templ_7745c5c3_Err, FileName: `views/subscribe_page.templ`, Line: 180, Col: 21}
 				}
 				_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var10))
 				if templ_7745c5c3_Err != nil {
@@ -198,7 +198,7 @@ func SubscribeBox(semester db.GetSemesterByTokenRow, professorName string, stude
 			var templ_7745c5c3_Var11 string
 			templ_7745c5c3_Var11, templ_7745c5c3_Err = templruntime.NewAttributeExpression(templ.SafeURL(fmt.Sprintf("/subscribir/%s", semester.SubToken))).ResolveURL(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `views/subscribe_page.templ`, Line: 182, Col: 78}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `views/subscribe_page.templ`, Line: 186, Col: 78}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var11)
 			if templ_7745c5c3_Err != nil {
@@ -211,7 +211,7 @@ func SubscribeBox(semester db.GetSemesterByTokenRow, professorName string, stude
 			var templ_7745c5c3_Var12 string
 			templ_7745c5c3_Var12, templ_7745c5c3_Err = templruntime.NewAttributeExpression(fmt.Sprintf("/subscribir/%s", semester.SubToken)).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `views/subscribe_page.templ`, Line: 183, Col: 64}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `views/subscribe_page.templ`, Line: 187, Col: 64}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var12)
 			if templ_7745c5c3_Err != nil {
@@ -224,7 +224,7 @@ func SubscribeBox(semester db.GetSemesterByTokenRow, professorName string, stude
 			var templ_7745c5c3_Var13 string
 			templ_7745c5c3_Var13, templ_7745c5c3_Err = templruntime.NewAttributeExpression(studentEmail).Resolve(ctx)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `views/subscribe_page.templ`, Line: 194, Col: 28}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `views/subscribe_page.templ`, Line: 198, Col: 28}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var13)
 			if templ_7745c5c3_Err != nil {

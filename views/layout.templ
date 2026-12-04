@@ -11,8 +11,12 @@ templ Layout(title string, activeTab string, professorName string) {
 			<title>{ title }</title>
 			<!-- Pico.css v2 CDN -->
 			<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css"/>
-			<!-- HTMX para dinamismo SPA y actualizaciones parciales OOB -->
-			<script src="/static/htmx.min.js"></script>
+			<!-- HTMX 2.0.4 CDN para dinamismo SPA y actualizaciones parciales OOB -->
+			<script
+				src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.4/dist/htmx.min.js"
+				integrity="sha384-HGfztofotfshcF7+8n44JQL2oJmowVChPTg48S+jvZoztPfvwD79OC/LTtG6dMp+"
+				crossorigin="anonymous"
+			></script>
 			<style>
 				:root {
 					--pico-primary: #1e40af;

@@ -79,6 +79,16 @@ func generateSubToken() string {
 	return hex.EncodeToString(b)
 }
 
+// parseRequestID extrae y valida el UUID del recurso desde el path parameter {id}
+// (peticiones HTMX DELETE) o desde el campo "id" del formulario/query (fallback POST).
+func parseRequestID(r *http.Request) (uuid.UUID, error) {
+	raw := strings.TrimSpace(r.PathValue("id"))
+	if raw == "" {
+		raw = strings.TrimSpace(r.FormValue("id"))
+	}
+	return uuid.Parse(raw)
+}
+
 func main() {
 	conn, err := dbconn.Connect()
 	if err != nil {
@@ -146,15 +156,16 @@ func setupRoutes(conn *sql.DB, queries *db.Queries) *http.ServeMux {
 		}
 
 		expandedCourseID := strings.TrimSpace(r.URL.Query().Get("expanded"))
+		blockedDeleteCourseID := strings.TrimSpace(r.URL.Query().Get("delete_blocked"))
 
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		if r.Header.Get("HX-Request") == "true" {
-			if err := views.CoursesContent(courses, semesters, expandedCourseID, true).Render(ctx, w); err != nil {
+			if err := views.CoursesContent(courses, semesters, expandedCourseID, blockedDeleteCourseID, true).Render(ctx, w); err != nil {
 				http.Error(w, "Error al renderizar el contenido de materias", http.StatusInternalServerError)
 			}
 			return
 		}
-		if err := views.CoursesPage(courses, semesters, expandedCourseID, prof.Fullname).Render(ctx, w); err != nil {
+		if err := views.CoursesPage(courses, semesters, expandedCourseID, blockedDeleteCourseID, prof.Fullname).Render(ctx, w); err != nil {
 			http.Error(w, "Error al renderizar la vista de materias", http.StatusInternalServerError)
 		}
 	})
@@ -185,7 +196,7 @@ func setupRoutes(conn *sql.DB, queries *db.Queries) *http.ServeMux {
 		open := r.URL.Query().Get("open") == "true"
 
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		if err := views.CourseCard(course, courseSemesters, open).Render(ctx, w); err != nil {
+		if err := views.CourseCard(course, courseSemesters, open, false).Render(ctx, w); err != nil {
 			http.Error(w, "Error al renderizar las cursadas de la materia", http.StatusInternalServerError)
 		}
 	})
@@ -224,8 +235,8 @@ func setupRoutes(conn *sql.DB, queries *db.Queries) *http.ServeMux {
 		http.Redirect(w, r, "/", http.StatusSeeOther)
 	})
 
-	// Eliminar materia (POST /courses/delete)
-	mux.HandleFunc("POST /courses/delete", func(w http.ResponseWriter, r *http.Request) {
+	// Eliminar materia (DELETE /courses/{id} + fallback POST /courses/delete)
+	deleteCourseHandler := func(w http.ResponseWriter, r *http.Request) {
 		if err := r.ParseForm(); err != nil {
 			http.Error(w, "Formulario inválido", http.StatusBadRequest)
 			return
@@ -234,15 +245,33 @@ func setupRoutes(conn *sql.DB, queries *db.Queries) *http.ServeMux {
 		ctx := r.Context()
 		prof := ensureProfessor(ctx, conn, queries)
 
-		id, err := uuid.Parse(r.FormValue("id"))
+		id, err := parseRequestID(r)
 		if err != nil {
 			http.Error(w, "ID de materia inválido", http.StatusBadRequest)
 			return
 		}
 
 		if _, err := queries.DeleteCourse(ctx, id); err != nil {
-			log.Printf("[POST /courses/delete] Error al eliminar materia: %v", err)
-			http.Error(w, "No se puede eliminar la materia (tiene cursadas u otros datos asociados)", http.StatusConflict)
+			log.Printf("[%s %s] Intento bloqueado al eliminar materia con cursadas asociadas: %v", r.Method, r.URL.Path, err)
+			wasExpanded := r.FormValue("expanded") == "true"
+
+			if r.Header.Get("HX-Request") == "true" {
+				if course, getErr := queries.GetCourseById(ctx, id); getErr == nil {
+					semesters, _ := queries.ListSemestersWithCourseByProfessor(ctx, prof.IDUser)
+					courseSemesters := views.FilterSemestersByCourse(semesters, id)
+					w.Header().Set("Content-Type", "text/html; charset=utf-8")
+					w.Header().Set("HX-Retarget", "#course-article-"+id.String())
+					w.Header().Set("HX-Reswap", "outerHTML")
+					views.CourseCard(course, courseSemesters, wasExpanded, true).Render(ctx, w)
+					return
+				}
+			}
+
+			redirectURL := "/?delete_blocked=" + url.QueryEscape(id.String())
+			if wasExpanded {
+				redirectURL += "&expanded=" + url.QueryEscape(id.String())
+			}
+			http.Redirect(w, r, redirectURL, http.StatusSeeOther)
 			return
 		}
 
@@ -255,7 +284,9 @@ func setupRoutes(conn *sql.DB, queries *db.Queries) *http.ServeMux {
 		}
 
 		http.Redirect(w, r, "/", http.StatusSeeOther)
-	})
+	}
+	mux.HandleFunc("DELETE /courses/{id}", deleteCourseHandler)
+	mux.HandleFunc("POST /courses/delete", deleteCourseHandler)
 
 	// Crear nueva cursada (POST /semesters)
 	mux.HandleFunc("POST /semesters", func(w http.ResponseWriter, r *http.Request) {
@@ -311,15 +342,15 @@ func setupRoutes(conn *sql.DB, queries *db.Queries) *http.ServeMux {
 			courses, _ := queries.ListCourses(ctx)
 			semesters, _ := queries.ListSemestersWithCourseByProfessor(ctx, prof.IDUser)
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
-			views.CoursesList(courses, semesters, "").Render(ctx, w)
+			views.CoursesList(courses, semesters, "", "").Render(ctx, w)
 			return
 		}
 
 		http.Redirect(w, r, "/", http.StatusSeeOther)
 	})
 
-	// Eliminar cursada (POST /semesters/delete)
-	mux.HandleFunc("POST /semesters/delete", func(w http.ResponseWriter, r *http.Request) {
+	// Eliminar cursada (DELETE /semesters/{id} + fallback POST /semesters/delete)
+	deleteSemesterHandler := func(w http.ResponseWriter, r *http.Request) {
 		if err := r.ParseForm(); err != nil {
 			http.Error(w, "Formulario inválido", http.StatusBadRequest)
 			return
@@ -328,14 +359,14 @@ func setupRoutes(conn *sql.DB, queries *db.Queries) *http.ServeMux {
 		ctx := r.Context()
 		prof := ensureProfessor(ctx, conn, queries)
 
-		id, err := uuid.Parse(r.FormValue("id"))
+		id, err := parseRequestID(r)
 		if err != nil {
 			http.Error(w, "ID de cursada inválido", http.StatusBadRequest)
 			return
 		}
 
 		if _, err := queries.DeleteSemester(ctx, id); err != nil {
-			log.Printf("[POST /semesters/delete] Error al eliminar cursada: %v", err)
+			log.Printf("[%s %s] Error al eliminar cursada: %v", r.Method, r.URL.Path, err)
 			http.Error(w, "Error al eliminar la cursada", http.StatusInternalServerError)
 			return
 		}
@@ -346,17 +377,19 @@ func setupRoutes(conn *sql.DB, queries *db.Queries) *http.ServeMux {
 			if courseID, parseErr := uuid.Parse(r.FormValue("course_id")); parseErr == nil {
 				if course, getErr := queries.GetCourseById(ctx, courseID); getErr == nil {
 					courseSemesters := views.FilterSemestersByCourse(semesters, courseID)
-					views.CourseCard(course, courseSemesters, true).Render(ctx, w)
+					views.CourseCard(course, courseSemesters, true, false).Render(ctx, w)
 					return
 				}
 			}
 			courses, _ := queries.ListCourses(ctx)
-			views.CoursesList(courses, semesters, "").Render(ctx, w)
+			views.CoursesList(courses, semesters, "", "").Render(ctx, w)
 			return
 		}
 
 		http.Redirect(w, r, "/", http.StatusSeeOther)
-	})
+	}
+	mux.HandleFunc("DELETE /semesters/{id}", deleteSemesterHandler)
+	mux.HandleFunc("POST /semesters/delete", deleteSemesterHandler)
 
 	// -------------------------------------------------------------------------
 	// 2. Apartado de Historial de Avisos
@@ -406,8 +439,8 @@ func setupRoutes(conn *sql.DB, queries *db.Queries) *http.ServeMux {
 		views.NoticesPage(notices, courses, semesters, courseFilter, semesterFilter, prof.Fullname).Render(ctx, w)
 	})
 
-	// Eliminar aviso (POST /avisos/delete)
-	mux.HandleFunc("POST /avisos/delete", func(w http.ResponseWriter, r *http.Request) {
+	// Eliminar aviso (DELETE /avisos/{id} + fallback POST /avisos/delete)
+	deleteNoticeHandler := func(w http.ResponseWriter, r *http.Request) {
 		if err := r.ParseForm(); err != nil {
 			http.Error(w, "Formulario inválido", http.StatusBadRequest)
 			return
@@ -416,14 +449,14 @@ func setupRoutes(conn *sql.DB, queries *db.Queries) *http.ServeMux {
 		ctx := r.Context()
 		prof := ensureProfessor(ctx, conn, queries)
 
-		id, err := uuid.Parse(r.FormValue("id"))
+		id, err := parseRequestID(r)
 		if err != nil {
 			http.Error(w, "ID de aviso inválido", http.StatusBadRequest)
 			return
 		}
 
 		if _, err := queries.DeleteNotice(ctx, id); err != nil {
-			log.Printf("[POST /avisos/delete] Error al eliminar aviso: %v", err)
+			log.Printf("[%s %s] Error al eliminar aviso: %v", r.Method, r.URL.Path, err)
 			http.Error(w, "Error al eliminar el aviso", http.StatusInternalServerError)
 			return
 		}
@@ -441,7 +474,9 @@ func setupRoutes(conn *sql.DB, queries *db.Queries) *http.ServeMux {
 		}
 
 		http.Redirect(w, r, "/avisos", http.StatusSeeOther)
-	})
+	}
+	mux.HandleFunc("DELETE /avisos/{id}", deleteNoticeHandler)
+	mux.HandleFunc("POST /avisos/delete", deleteNoticeHandler)
 
 	// -------------------------------------------------------------------------
 	// 3. Apartado de Gestión de Alumnos
@@ -524,15 +559,15 @@ func setupRoutes(conn *sql.DB, queries *db.Queries) *http.ServeMux {
 		http.Redirect(w, r, "/alumnos?email="+url.QueryEscape(email), http.StatusSeeOther)
 	})
 
-	// Eliminar inscripción de alumno (POST /alumnos/delete)
-	mux.HandleFunc("POST /alumnos/delete", func(w http.ResponseWriter, r *http.Request) {
+	// Eliminar inscripción de alumno (DELETE /alumnos/{id} + fallback POST /alumnos/delete)
+	deleteStudentHandler := func(w http.ResponseWriter, r *http.Request) {
 		if err := r.ParseForm(); err != nil {
 			http.Error(w, "Formulario inválido", http.StatusBadRequest)
 			return
 		}
 
 		ctx := r.Context()
-		id, err := uuid.Parse(r.FormValue("id"))
+		id, err := parseRequestID(r)
 		if err != nil {
 			http.Error(w, "ID de inscripción inválido", http.StatusBadRequest)
 			return
@@ -540,7 +575,7 @@ func setupRoutes(conn *sql.DB, queries *db.Queries) *http.ServeMux {
 		email := r.FormValue("email")
 
 		if _, err := queries.DeleteInscription(ctx, id); err != nil {
-			log.Printf("[POST /alumnos/delete] Error al eliminar inscripción: %v", err)
+			log.Printf("[%s %s] Error al eliminar inscripción: %v", r.Method, r.URL.Path, err)
 			http.Error(w, "Error al eliminar inscripción", http.StatusInternalServerError)
 			return
 		}
@@ -552,7 +587,9 @@ func setupRoutes(conn *sql.DB, queries *db.Queries) *http.ServeMux {
 		}
 
 		http.Redirect(w, r, "/alumnos?email="+url.QueryEscape(email), http.StatusSeeOther)
-	})
+	}
+	mux.HandleFunc("DELETE /alumnos/{id}", deleteStudentHandler)
+	mux.HandleFunc("POST /alumnos/delete", deleteStudentHandler)
 
 	// -------------------------------------------------------------------------
 	// 4. Apartado de Publicar Aviso

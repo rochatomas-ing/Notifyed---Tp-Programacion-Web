@@ -164,9 +164,10 @@ templ StudentRow(item db.ListInscriptionsByEmailAndProfessorRow, searchTerm stri
 				<form
 					method="POST"
 					action="/alumnos/delete"
-					hx-post="/alumnos/delete"
+					hx-delete={ "/alumnos/" + item.IDInscription.String() }
 					hx-target={ "#student-row-" + item.IDInscription.String() }
 					hx-swap="delete"
+					hx-confirm="¿Seguro que deseas eliminar el registro de inscripción de este alumno?"
 					style="margin: 0;"
 				>
 					<input type="hidden" name="id" value={ item.IDInscription.String() }/>
@@ -175,7 +176,6 @@ templ StudentRow(item db.ListInscriptionsByEmailAndProfessorRow, searchTerm stri
 						type="submit"
 						class="outline secondary"
 						style="padding: 0.25rem 0.6rem; font-size: 0.75rem; margin: 0;"
-						onclick="return confirm('¿Seguro que deseas eliminar el registro de inscripción de este alumno?');"
 					>
 						Eliminar
 					</button>

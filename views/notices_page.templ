@@ -173,9 +173,10 @@ templ NoticesList(notices []db.ListNoticesFilteredRow) {
 						<form
 							method="POST"
 							action="/avisos/delete"
-							hx-post="/avisos/delete"
+							hx-delete={ "/avisos/" + n.IDNotice.String() }
 							hx-target="#notices-list-container"
 							hx-swap="innerHTML"
+							hx-confirm="¿Seguro que deseas eliminar este aviso?"
 							style="margin: 0;"
 						>
 							<input type="hidden" name="id" value={ n.IDNotice.String() }/>
@@ -183,7 +184,6 @@ templ NoticesList(notices []db.ListNoticesFilteredRow) {
 								type="submit"
 								class="outline secondary"
 								style="padding: 0.2rem 0.5rem; font-size: 0.75rem; margin: 0;"
-								onclick="return confirm('¿Seguro que deseas eliminar este aviso?');"
 							>
 								Eliminar
 							</button>

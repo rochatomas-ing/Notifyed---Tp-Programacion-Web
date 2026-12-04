@@ -20,6 +20,38 @@ import (
 	_ "github.com/lib/pq"
 )
 
+// openCleanupDB intenta abrir una conexión a PostgreSQL para limpiar los datos de prueba al finalizar la suite.
+func openCleanupDB() *sql.DB {
+	conn, err := dbconn.Connect()
+	if err == nil {
+		return conn
+	}
+	dsn := os.Getenv("TEST_DB_URL")
+	if dsn == "" {
+		dsn = "postgres://postgres:postgres@localhost:5432/avisos?sslmode=disable"
+	}
+	conn, err = sql.Open("postgres", dsn)
+	if err != nil || conn.Ping() != nil {
+		if conn != nil {
+			conn.Close()
+		}
+		return nil
+	}
+	return conn
+}
+
+// TestMain ejecuta toda la suite HTTP y limpia las tablas al finalizar para no ensuciar los tests de sqlc.
+func TestMain(m *testing.M) {
+	code := m.Run()
+
+	if conn := openCleanupDB(); conn != nil {
+		_, _ = conn.Exec("TRUNCATE TABLE inscriptions, notices, semesters, courses, users CASCADE;")
+		conn.Close()
+	}
+
+	os.Exit(code)
+}
+
 // getTestDB obtiene la conexión a PostgreSQL asegurando que el contenedor esté corriendo
 func getTestDB(t *testing.T) (*sql.DB, *db.Queries) {
 	t.Helper()
@@ -837,5 +869,181 @@ func TestHTTPSuite_10_HTMX_PublishNotice_DependentSelect_And_InPlaceSubmit(t *te
 	histResp, _ := client.Get(server.URL + "/avisos")
 	histBody := readResponseBody(t, histResp)
 	assertContains(t, histBody, noticeTitle, "Aviso publicado persistido en el historial")
+}
+
+// -----------------------------------------------------------------------------
+// 11. Recorrido HTMX: Borrado con hx-delete, hx-confirm y rutas DELETE /{recurso}/{id}
+// -----------------------------------------------------------------------------
+func TestHTTPSuite_11_HTMX_DeleteEndpoints_And_ConfirmAttributes(t *testing.T) {
+	conn, queries := getTestDB(t)
+	defer conn.Close()
+
+	ctx := context.Background()
+	prof := ensureProfessor(ctx, conn, queries)
+
+	course, err := queries.CreateCourse(ctx, "Compiladores "+uuid.NewString()[:8])
+	if err != nil {
+		t.Fatalf("Error al crear materia: %v", err)
+	}
+	semester, err := queries.CreateSemester(ctx, db.CreateSemesterParams{
+		IDCourse:    course.IDCourse,
+		ProfessorID: prof.IDUser,
+		Year:        2026,
+		SubToken:    generateSubToken(),
+		EndDate:     time.Now().AddDate(0, 4, 0),
+	})
+	if err != nil {
+		t.Fatalf("Error al crear cursada: %v", err)
+	}
+	studentEmail := "del.htmx." + uuid.NewString()[:6] + "@test.com"
+	inscription, err := queries.CreateInscription(ctx, db.CreateInscriptionParams{
+		IDSemester: semester.IDSemester,
+		Email:      studentEmail,
+	})
+	if err != nil {
+		t.Fatalf("Error al crear inscripción: %v", err)
+	}
+	notice, err := queries.CreateNotice(ctx, db.CreateNoticeParams{
+		IDSemester: semester.IDSemester,
+		IDSender:   prof.IDUser,
+		Title:      "Aviso a borrar " + uuid.NewString()[:6],
+		Message:    "Mensaje de prueba para DELETE",
+	})
+	if err != nil {
+		t.Fatalf("Error al crear aviso: %v", err)
+	}
+
+	handler := setupRoutes(conn, queries)
+	server := httptest.NewServer(handler)
+	defer server.Close()
+	client := server.Client()
+
+	// Verificar atributos hx-delete, hx-confirm y fallback POST en las vistas renderizadas
+	courseCardResp, _ := client.Get(server.URL + "/courses/" + course.IDCourse.String() + "/cursadas?open=true")
+	courseCardHTML := readResponseBody(t, courseCardResp)
+	assertContains(t, courseCardHTML, `hx-delete="/courses/`+course.IDCourse.String()+`"`, "Atributo hx-delete en materia")
+	assertContains(t, courseCardHTML, `action="/courses/delete"`, "Fallback POST en materia")
+	assertContains(t, courseCardHTML, `hx-delete="/semesters/`+semester.IDSemester.String()+`"`, "Atributo hx-delete en cursada")
+	assertContains(t, courseCardHTML, `action="/semesters/delete"`, "Fallback POST en cursada")
+	assertContains(t, courseCardHTML, `hx-confirm=`, "Atributo hx-confirm presente")
+
+	noticesPageResp, _ := client.Get(server.URL + "/avisos")
+	noticesPageHTML := readResponseBody(t, noticesPageResp)
+	assertContains(t, noticesPageHTML, `hx-delete="/avisos/`+notice.IDNotice.String()+`"`, "Atributo hx-delete en aviso")
+	assertContains(t, noticesPageHTML, `action="/avisos/delete"`, "Fallback POST en aviso")
+
+	studentsPageResp, _ := client.Get(server.URL + "/alumnos?email=" + url.QueryEscape(studentEmail))
+	studentsPageHTML := readResponseBody(t, studentsPageResp)
+	assertContains(t, studentsPageHTML, `hx-delete="/alumnos/`+inscription.IDInscription.String()+`"`, "Atributo hx-delete en alumno")
+	assertContains(t, studentsPageHTML, `action="/alumnos/delete"`, "Fallback POST en alumno")
+
+	// 1. DELETE /avisos/{id}
+	delNoticeReq, _ := http.NewRequest("DELETE", server.URL+"/avisos/"+notice.IDNotice.String(), nil)
+	delNoticeReq.Header.Set("HX-Request", "true")
+	delNoticeResp, err := client.Do(delNoticeReq)
+	if err != nil {
+		t.Fatalf("Error en DELETE /avisos/{id}: %v", err)
+	}
+	assertStatus(t, delNoticeResp, http.StatusOK, "DELETE /avisos/{id} vía HTMX")
+	delNoticeBody := readResponseBody(t, delNoticeResp)
+	assertNotContains(t, delNoticeBody, notice.Title, "El aviso eliminado no debe aparecer en la lista devuelta")
+
+	// 2. DELETE /alumnos/{id}
+	delStudentReq, _ := http.NewRequest("DELETE", server.URL+"/alumnos/"+inscription.IDInscription.String()+"?email="+url.QueryEscape(studentEmail), nil)
+	delStudentReq.Header.Set("HX-Request", "true")
+	delStudentResp, err := client.Do(delStudentReq)
+	if err != nil {
+		t.Fatalf("Error en DELETE /alumnos/{id}: %v", err)
+	}
+	assertStatus(t, delStudentResp, http.StatusOK, "DELETE /alumnos/{id} vía HTMX")
+	delStudentResp.Body.Close()
+
+	// 3. DELETE /semesters/{id}?course_id=...
+	delSemReq, _ := http.NewRequest("DELETE", server.URL+"/semesters/"+semester.IDSemester.String()+"?course_id="+course.IDCourse.String(), nil)
+	delSemReq.Header.Set("HX-Request", "true")
+	delSemResp, err := client.Do(delSemReq)
+	if err != nil {
+		t.Fatalf("Error en DELETE /semesters/{id}: %v", err)
+	}
+	assertStatus(t, delSemResp, http.StatusOK, "DELETE /semesters/{id} vía HTMX")
+	delSemBody := readResponseBody(t, delSemResp)
+	assertContains(t, delSemBody, "Ocultar cursadas (0)", "Tarjeta de materia actualizada con 0 cursadas")
+
+	// 4. DELETE /courses/{id}
+	delCourseReq, _ := http.NewRequest("DELETE", server.URL+"/courses/"+course.IDCourse.String(), nil)
+	delCourseReq.Header.Set("HX-Request", "true")
+	delCourseResp, err := client.Do(delCourseReq)
+	if err != nil {
+		t.Fatalf("Error en DELETE /courses/{id}: %v", err)
+	}
+	assertStatus(t, delCourseResp, http.StatusOK, "DELETE /courses/{id} vía HTMX")
+	delCourseBody := readResponseBody(t, delCourseResp)
+	assertNotContains(t, delCourseBody, course.Name, "Materia eliminada ausente de la respuesta")
+}
+
+// -----------------------------------------------------------------------------
+// 12. Recorrido HTMX: Aviso al intentar eliminar una materia con cursadas asignadas
+// -----------------------------------------------------------------------------
+func TestHTTPSuite_12_HTMX_DeleteCourseBlockedWithAssignedSemesters(t *testing.T) {
+	conn, queries := getTestDB(t)
+	defer conn.Close()
+
+	ctx := context.Background()
+	prof := ensureProfessor(ctx, conn, queries)
+
+	course, err := queries.CreateCourse(ctx, "Arquitectura "+uuid.NewString()[:8])
+	if err != nil {
+		t.Fatalf("Error al crear materia: %v", err)
+	}
+	_, err = queries.CreateSemester(ctx, db.CreateSemesterParams{
+		IDCourse:    course.IDCourse,
+		ProfessorID: prof.IDUser,
+		Year:        2026,
+		SubToken:    generateSubToken(),
+		EndDate:     time.Now().AddDate(0, 5, 0),
+	})
+	if err != nil {
+		t.Fatalf("Error al crear cursada: %v", err)
+	}
+
+	handler := setupRoutes(conn, queries)
+	server := httptest.NewServer(handler)
+	defer server.Close()
+
+	client := server.Client()
+	noRedirectClient := newNoRedirectClient()
+
+	// 1. Intento de borrado vía HTMX (DELETE /courses/{id}) teniendo cursadas asignadas
+	delReq, _ := http.NewRequest("DELETE", server.URL+"/courses/"+course.IDCourse.String(), nil)
+	delReq.Header.Set("HX-Request", "true")
+	delResp, err := client.Do(delReq)
+	if err != nil {
+		t.Fatalf("Error en DELETE /courses/{id} bloqueado: %v", err)
+	}
+	assertStatus(t, delResp, http.StatusOK, "DELETE bloqueado vía HTMX devuelve 200 con fragmento de aviso")
+	if got := delResp.Header.Get("HX-Retarget"); got != "#course-article-"+course.IDCourse.String() {
+		t.Fatalf("HX-Retarget incorrecto: obtenido %q, esperado %q", got, "#course-article-"+course.IDCourse.String())
+	}
+	if got := delResp.Header.Get("HX-Reswap"); got != "outerHTML" {
+		t.Fatalf("HX-Reswap incorrecto: obtenido %q, esperado %q", got, "outerHTML")
+	}
+	delBody := readResponseBody(t, delResp)
+	assertContains(t, delBody, "No se puede eliminar esta materia", "Título del aviso de bloqueo")
+	assertContains(t, delBody, "eliminar todas las cursadas asignadas", "Explicación para borrar las cursadas primero")
+	assertContains(t, delBody, course.Name, "La materia sigue presente en su tarjeta")
+
+	// 2. Fallback progresivo sin HTMX (POST /courses/delete) redirige mostrando el mismo aviso
+	fallbackForm := url.Values{"id": {course.IDCourse.String()}}
+	fallbackResp, err := noRedirectClient.PostForm(server.URL+"/courses/delete", fallbackForm)
+	if err != nil {
+		t.Fatalf("Error en POST /courses/delete fallback: %v", err)
+	}
+	expectedRedirect := "/?delete_blocked=" + url.QueryEscape(course.IDCourse.String())
+	assertRedirect(t, fallbackResp, expectedRedirect, "Redirección PRG ante bloqueo de eliminación")
+	fallbackResp.Body.Close()
+
+	pageResp, _ := client.Get(server.URL + expectedRedirect)
+	pageBody := readResponseBody(t, pageResp)
+	assertContains(t, pageBody, "eliminar todas las cursadas asignadas", "Aviso renderizado también en fallback progresivo")
 }
 

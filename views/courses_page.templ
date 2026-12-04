@@ -6,14 +6,14 @@ import (
 )
 
 // CoursesPage renderiza la página completa de Materias y Cursadas (carga tradicional)
-templ CoursesPage(courses []db.Course, semesters []db.ListSemestersWithCourseByProfessorRow, expandedCourseID string, professorName string) {
+templ CoursesPage(courses []db.Course, semesters []db.ListSemestersWithCourseByProfessorRow, expandedCourseID string, blockedDeleteCourseID string, professorName string) {
 	@Layout("NotifyEd - Materias y Cursadas", "materias", professorName) {
-		@CoursesContent(courses, semesters, expandedCourseID, false)
+		@CoursesContent(courses, semesters, expandedCourseID, blockedDeleteCourseID, false)
 	}
 }
 
 // CoursesContent renderiza el contenido de Materias y Cursadas (reutilizable en HTMX)
-templ CoursesContent(courses []db.Course, semesters []db.ListSemestersWithCourseByProfessorRow, expandedCourseID string, isHTMX bool) {
+templ CoursesContent(courses []db.Course, semesters []db.ListSemestersWithCourseByProfessorRow, expandedCourseID string, blockedDeleteCourseID string, isHTMX bool) {
 	if isHTMX {
 		@TopNavBar("materias", true)
 	}
@@ -60,7 +60,7 @@ templ CoursesContent(courses []db.Course, semesters []db.ListSemestersWithCourse
 	<!-- Listado de Materias con despliegue bajo demanda de sus Cursadas -->
 	<h3>Tus Materias y Cursadas Correspondientes</h3>
 	<div id="courses-list-container">
-		@CoursesList(courses, semesters, expandedCourseID)
+		@CoursesList(courses, semesters, expandedCourseID, blockedDeleteCourseID)
 	</div>
 }
 
@@ -124,7 +124,7 @@ templ NewSemesterForm(courses []db.Course, oob bool) {
 }
 
 // CoursesList renderiza la lista de materias (con cursadas colapsadas por defecto)
-templ CoursesList(courses []db.Course, semesters []db.ListSemestersWithCourseByProfessorRow, expandedCourseID string) {
+templ CoursesList(courses []db.Course, semesters []db.ListSemestersWithCourseByProfessorRow, expandedCourseID string, blockedDeleteCourseID string) {
 	if len(courses) == 0 {
 		<article>
 			<p><em>No tienes materias registradas actualmente.</em></p>
@@ -134,13 +134,13 @@ templ CoursesList(courses []db.Course, semesters []db.ListSemestersWithCourseByP
 			{{
 				courseSemesters := FilterSemestersByCourse(semesters, c.IDCourse)
 			}}
-			@CourseCard(c, courseSemesters, c.IDCourse.String() == expandedCourseID)
+			@CourseCard(c, courseSemesters, c.IDCourse.String() == expandedCourseID, c.IDCourse.String() == blockedDeleteCourseID)
 		}
 	}
 }
 
 // CourseCard renderiza una materia individual y despliega sus cursadas bajo demanda con HTMX
-templ CourseCard(c db.Course, courseSemesters []db.ListSemestersWithCourseByProfessorRow, expanded bool) {
+templ CourseCard(c db.Course, courseSemesters []db.ListSemestersWithCourseByProfessorRow, expanded bool, showDeleteWarning bool) {
 	<article style="margin-bottom: 1rem; padding: 1.15rem 1.35rem;" id={ "course-article-" + c.IDCourse.String() }>
 		<div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
 			<h4 style="margin: 0;">{ c.Name }</h4>
@@ -173,23 +173,53 @@ templ CourseCard(c db.Course, courseSemesters []db.ListSemestersWithCourseByProf
 				<form
 					method="POST"
 					action="/courses/delete"
-					hx-post="/courses/delete"
+					hx-delete={ "/courses/" + c.IDCourse.String() }
 					hx-target="#courses-list-container"
 					hx-swap="innerHTML"
+					if len(courseSemesters) == 0 {
+						hx-confirm="¿Seguro que deseas eliminar esta materia?"
+					}
 					style="display: inline; margin: 0;"
 				>
 					<input type="hidden" name="id" value={ c.IDCourse.String() }/>
+					if expanded {
+						<input type="hidden" name="expanded" value="true"/>
+					}
 					<button
 						type="submit"
 						class="outline secondary"
 						style="padding: 0.25rem 0.6rem; font-size: 0.8rem; margin: 0;"
-						onclick="return confirm('¿Seguro que deseas eliminar esta materia?');"
 					>
 						Eliminar Materia
 					</button>
 				</form>
 			</div>
 		</div>
+
+		if showDeleteWarning {
+			<div
+				id={ "course-delete-warning-" + c.IDCourse.String() }
+				role="alert"
+				style="margin-top: 0.85rem; background-color: #fef3c7; color: #92400e; border: 1px solid #fcd34d; border-radius: 0.5rem; padding: 0.7rem 0.95rem; font-size: 0.86rem; display: flex; justify-content: space-between; align-items: center; gap: 0.75rem;"
+			>
+				<span>
+					<strong>No se puede eliminar esta materia:</strong> para poder borrar la materia elegida primero debes eliminar todas las cursadas asignadas.
+				</span>
+				<a
+					if expanded {
+						href={ templ.SafeURL("/?expanded=" + c.IDCourse.String()) }
+					} else {
+						href="/"
+					}
+					hx-get={ fmt.Sprintf("/courses/%s/cursadas?open=%t", c.IDCourse.String(), expanded) }
+					hx-target={ "#course-article-" + c.IDCourse.String() }
+					hx-swap="outerHTML"
+					style="color: #92400e; text-decoration: none; font-weight: 700; font-size: 0.82rem; white-space: nowrap;"
+				>
+					Cerrar
+				</a>
+			</div>
+		}
 
 		if expanded {
 			<div style="margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--pico-muted-border-color);">
@@ -261,9 +291,10 @@ templ CourseCard(c db.Course, courseSemesters []db.ListSemestersWithCourseByProf
 											<form
 												method="POST"
 												action="/semesters/delete"
-												hx-post="/semesters/delete"
+												hx-delete={ "/semesters/" + s.IDSemester.String() }
 												hx-target={ "#course-article-" + c.IDCourse.String() }
 												hx-swap="outerHTML"
+												hx-confirm="¿Seguro que deseas eliminar esta cursada? Se eliminarán sus avisos e inscripciones asociadas."
 												style="display: inline; margin: 0;"
 											>
 												<input type="hidden" name="id" value={ s.IDSemester.String() }/>
@@ -272,7 +303,6 @@ templ CourseCard(c db.Course, courseSemesters []db.ListSemestersWithCourseByProf
 													type="submit"
 													class="outline secondary"
 													style="padding: 0.2rem 0.5rem; font-size: 0.75rem; margin: 0;"
-													onclick="return confirm('¿Seguro que deseas eliminar esta cursada? Se eliminarán sus avisos e inscripciones asociadas.');"
 												>
 													Eliminar Cursada
 												</button>
@@ -291,6 +321,6 @@ templ CourseCard(c db.Course, courseSemesters []db.ListSemestersWithCourseByProf
 
 // CourseCreatedResponse devuelve la lista actualizada más el formulario OOB
 templ CourseCreatedResponse(courses []db.Course, semesters []db.ListSemestersWithCourseByProfessorRow) {
-	@CoursesList(courses, semesters, "")
+	@CoursesList(courses, semesters, "", "")
 	@NewSemesterForm(courses, true)
 }

@@ -17,7 +17,6 @@ Aplicación web desarrollada en **Go** (`net/http`) sobre **PostgreSQL** (`sqlc`
 | **make** | Ejecutar los comandos de orquestación definidos en el `Makefile` |
 | **sqlc 1.31+** | Generar el código Go de acceso a datos desde `db/queries/` (`go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest`) |
 | **templ 0.3+** | Compilar las vistas `.templ` a Go (`go install github.com/a-h/templ/cmd/templ@latest`) |
-| **curl** *(opcional)* | Ejecutar `requests.sh` si se desean correr los scripts heredados de la API REST |
 
 > El `Makefile` incorpora automáticamente `$(HOME)/go/bin` al `PATH`, por lo que `sqlc` y `templ` instalados con `go install` funcionarán sin configuración extra.
 
@@ -87,7 +86,7 @@ Todos los tests se ejecutan contra el contenedor real de PostgreSQL (es requisit
 
 ### Suite HTTP SSR / HTMX
 
-Valida los 10 recorridos principales de la aplicación (navegación, creación y despliegue bajo demanda de cursadas, generación y proyección de QR, portal de suscripción de alumnos, publicación in-situ con selectores dependientes Materia → Cursada, historial con filtros, bajas/toggles y swaps OOB de HTMX):
+Valida los 12 recorridos principales de la aplicación (navegación, creación y despliegue bajo demanda de cursadas, generación y proyección de QR, portal de suscripción de alumnos, publicación in-situ con selectores dependientes Materia → Cursada, historial con filtros, bajas/toggles, borrados con `hx-delete` y aviso de bloqueo ante materias con cursadas, y swaps OOB de HTMX):
 
 ```bash
 make up
@@ -95,21 +94,19 @@ make wait-db
 make test-http
 ```
 
-### Tests de queries `sqlc` + Suite HTTP
+### Tests de queries `sqlc`
 
 ```bash
-make down && make up && make wait-db && make test
+make test-sqlc
 ```
 
-> Los tests unitarios de `db/sqlc` esperan la base **vacía** (recién inicializada), por lo que conviene reiniciar el contenedor con `make down && make up` antes de correr `make test`.
-
-### Tests heredados de API REST con `curl`
+### Todos los tests (`sqlc` + Suite HTTP en orden secuencial)
 
 ```bash
-make test-api
+make test
 ```
 
-Ejecuta `seed.sh` y `requests.sh` contra `http://localhost:8080`.
+> Al finalizar, `http_suite_test.go` limpia automáticamente las tablas utilizadas, evitando dejar residuos que afecten a los tests de `db/sqlc`. Si se ejecutó previamente `make carga` o se usó la aplicación manualmente, conviene reiniciar el contenedor con `make down && make up && make wait-db` antes de correr `make test-sqlc` o `make test`.
 
 ---
 
@@ -118,6 +115,7 @@ Ejecuta `seed.sh` y `requests.sh` contra `http://localhost:8080`.
 | Comando | Qué hace |
 | --- | --- |
 | `make start` | Flujo completo desde cero: `down` → `build` → `up` → `wait-db` → `run` |
+| `make init` | Igual que `start`, pero al detener con `Ctrl+C` ejecuta automáticamente `down` y `clean` (borra volúmenes y temporales) |
 | `make down` | Detiene los contenedores de Docker y borra los volúmenes (**elimina los datos**) |
 | `make up` | Levanta el contenedor `database` (PostgreSQL) esperando el healthcheck |
 | `make wait-db` | Espera explícitamente a que PostgreSQL acepte conexiones (`pg_isready`, hasta 30 s) |
@@ -125,9 +123,10 @@ Ejecuta `seed.sh` y `requests.sh` contra `http://localhost:8080`.
 | `make run` | Ejecuta `generate` y levanta el servidor en `http://localhost:8080` |
 | `make build` | Ejecuta `generate` y compila el binario en `tmp/notifyed` |
 | `make clean` | Elimina el directorio temporal `tmp/` y el binario compilado |
-| `make test-http` | Corre la suite HTTP SSR/HTMX (`http_suite_test.go`) |
-| `make test` | Corre los tests de `db/sqlc` junto con la suite HTTP |
-| `make test-api` | Carga `seed.sql` (`seed.sh`) y corre `requests.sh` |
+| `make carga` | Carga los datos de prueba ejecutando `seed.sh` |
+| `make test-sqlc` | Corre únicamente los tests de queries de `db/sqlc` contra PostgreSQL |
+| `make test-http` | Corre la suite HTTP SSR/HTMX (`http_suite_test.go`) y limpia las tablas al terminar |
+| `make test` | Corre en orden secuencial (`-p 1`) los tests de `db/sqlc` y luego la suite HTTP |
 | `make all` | Ciclo de verificación completo: `build` → `down` → `up` → `test` → `down` → `clean` |
 
 ---
@@ -136,9 +135,9 @@ Ejecuta `seed.sh` y `requests.sh` contra `http://localhost:8080`.
 
 | Sección | Rutas | Descripción |
 | --- | --- | --- |
-| **Materias y Cursadas** | `GET /`, `GET /materias`, `POST /courses`, `POST /courses/delete`, `POST /semesters`, `POST /semesters/delete`, `GET /courses/{id}/cursadas` | Alta y baja de materias/cursadas, despliegue bajo demanda de cursadas por materia y acceso a tokens/QR |
-| **Historial de Avisos** | `GET /avisos`, `POST /avisos/delete` | Listado cronológico de avisos con filtros dinámicos por materia y cursada |
-| **Gestión de Alumnos** | `GET /alumnos`, `POST /alumnos/toggle`, `POST /alumnos/delete` | Búsqueda en tiempo real por email, activación/desactivación in-situ y baja definitiva |
+| **Materias y Cursadas** | `GET /`, `GET /materias`, `POST /courses`, `DELETE /courses/{id}`, `POST /courses/delete`, `POST /semesters`, `DELETE /semesters/{id}`, `POST /semesters/delete`, `GET /courses/{id}/cursadas` | Alta y baja de materias/cursadas, despliegue bajo demanda de cursadas por materia y acceso a tokens/QR |
+| **Historial de Avisos** | `GET /avisos`, `DELETE /avisos/{id}`, `POST /avisos/delete` | Listado cronológico de avisos con filtros dinámicos por materia y cursada |
+| **Gestión de Alumnos** | `GET /alumnos`, `POST /alumnos/toggle`, `DELETE /alumnos/{id}`, `POST /alumnos/delete` | Búsqueda en tiempo real por email, activación/desactivación in-situ y baja definitiva |
 | **Publicar Aviso** | `GET /publicar-aviso`, `GET /publicar-aviso/cursadas`, `POST /avisos` | Selector dependiente Materia → Cursada y publicación in-situ con confirmación y reinicio del formulario |
 | **QR y Suscripción de Alumnos** | `GET /qr/{token}`, `GET /cursadas/{token}/qr`, `GET /subscribir/{token}`, `POST /subscribir/{token}` | Generación de imagen PNG del QR, vista de proyección para el aula y portal de suscripción por correo |
 | **Salud** | `GET /health` | Verifica conectividad con PostgreSQL (`200 OK` o `503 Service Unavailable`) |
@@ -150,7 +149,7 @@ Ejecuta `seed.sh` y `requests.sh` contra `http://localhost:8080`.
 ```text
 main.go                 Entrada del servidor: conexión a BD, registro de rutas SSR/HTMX y handlers
 views/                  Plantillas templ (layout, materias, avisos, alumnos, publicar aviso, QR y suscripción)
-static/                 Recursos estáticos (htmx.min.js, logo.png)
+static/                 Recursos estáticos (logo.png)
 db/
   schema/               Esquema SQL inicial cargado automáticamente por PostgreSQL en Docker
   queries/              Consultas SQL fuente para sqlc
