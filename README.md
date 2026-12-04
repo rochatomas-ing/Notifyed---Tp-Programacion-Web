@@ -36,23 +36,16 @@ cp .env.example .env
 ### 2. Iniciar la aplicación desde cero (comando recomendado)
 
 ```bash
-make start
+make init
 ```
-Este comando ejecuta el flujo completo de arranque:
+
+Este único comando ejecuta el flujo completo de arranque y limpieza:
 1. Detiene contenedores previos y borra volúmenes (`make down`).
 2. Regenera código `sqlc` / `templ` y compila la aplicación (`make build`).
 3. Levanta PostgreSQL en Docker (`make up`).
 4. Espera a que la base de datos esté lista para aceptar conexiones (`make wait-db`).
-5. Inicia el servidor web (`make run`).
-
-### 3. Borrar contenedores luego de terminar
-
-```bash
-make clean 
-make down
-```
-
-Una vez iniciado, la aplicación queda disponible en **http://localhost:8080** (`GET /health` devuelve `200 OK` cuando la conexión a PostgreSQL está activa).
+5. Inicia el servidor web (`make run`) en **http://localhost:8080** (`GET /health` devuelve `200 OK` cuando la conexión a PostgreSQL está activa).
+6. Al finalizar y presionar **`Ctrl+C`** en la terminal, detiene automáticamente los contenedores, elimina los volúmenes y borra los archivos temporales (`make down` y `make clean`).
 
 ### Arranque paso a paso (sin borrar datos existentes)
 
@@ -121,8 +114,8 @@ make test
 
 | Comando | Qué hace |
 | --- | --- |
-| `make start` | Flujo completo desde cero: `down` → `build` → `up` → `wait-db` → `run` |
-| `make init` | Igual que `start`, pero al detener con `Ctrl+C` ejecuta automáticamente `down` y `clean` (borra volúmenes y temporales) |
+| `make init` | **(Recomendado)** Arranca todo desde cero (`down` → `build` → `up` → `wait-db` → `run`) y al presionar `Ctrl+C` ejecuta `down` y `clean` |
+| `make start` | Igual que `init`, pero deja el contenedor y los archivos generados activos al detener el servidor |
 | `make down` | Detiene los contenedores de Docker y borra los volúmenes (**elimina los datos**) |
 | `make up` | Levanta el contenedor `database` (PostgreSQL) esperando el healthcheck |
 | `make wait-db` | Espera explícitamente a que PostgreSQL acepte conexiones (`pg_isready`, hasta 30 s) |
